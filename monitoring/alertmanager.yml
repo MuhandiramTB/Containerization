@@ -1,0 +1,24 @@
+# Alertmanager routing. Replace the webhook/email with your real channel
+# (Slack, PagerDuty, Teams, email). Kept generic for the demo.
+
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: 'default'
+  group_by: ['alertname', 'service']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 3h
+  routes:
+    - matchers:
+        - severity = "critical"
+      receiver: 'default'
+      continue: true
+
+receivers:
+  - name: 'default'
+    # Example: post to a generic webhook. Swap for slack_configs / email_configs.
+    webhook_configs:
+      - url: 'http://example.com/alert-webhook'
+        send_resolved: true

@@ -1,0 +1,67 @@
+# Docker Compose — orchestrates frontend, backend, and PostgreSQL locally.
+# Run with:  docker compose up --build
+# (the top-level `version:` key is obsolete in Compose v2 and intentionally omitted)
+
+services:
+  # --- PostgreSQL database ---
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-appuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-apppassword}
+      POSTGRES_DB: ${POSTGRES_DB:-appdb}
+    volumes:
+      # Named volume persists data across container restarts.
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - appnet
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-appuser} -d ${POSTGRES_DB:-appdb}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # DB is internal only; no host port exposed in production-like setups.
+    # Uncomment to inspect locally:
+    # ports:
+    #   - '5432:5432'
+
+  # --- Backend API ---
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      PORT: 4000
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-appuser}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-apppassword}
+      PGDATABASE: ${POSTGRES_DB:-appdb}
+      DB_SSL: 'false'
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - appnet
+    ports:
+      - '4000:4000'
+
+  # --- Frontend (Nginx serving the React build + /api proxy) ---
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - appnet
+    ports:
+      - '8080:80'
+
+networks:
+  appnet:
+    driver: bridge
+
+volumes:
+  pgdata:
